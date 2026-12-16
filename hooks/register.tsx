@@ -17,7 +17,7 @@ const DEFAULTS: Config = {
   classifier: 'haiku',
   keepModelAboveTokens: 40000,
   routeSubagents: true,
-  outcomeFloor: { model: 'fable', effort: 'high' },
+  outcomeFloor: { model: 'opus', effort: 'high' },
   // The turns the person reads: enough model to answer in detail without guessing.
   mainFloor: { model: 'sonnet', effort: 'medium' },
 }
@@ -31,7 +31,7 @@ Models, cheapest first:
 haiku - mechanical work with no judgement whose result a tool checks: running a known command, a count or status read, formatting, a rename, an exact edit that is already fully specified. Never for answering a question someone will rely on.
 sonnet - ordinary work, and most questions: answering a question accurately and in detail, explaining, writing or fixing code to a clear spec, writing tests, drafting text, summarising research, a well-scoped change across a few files.
 opus - judgement: a question whose answer needs reasoning across a lot of context or several sources, design or architecture, review, a bug whose cause is unknown, coordinating several steps or agents, choosing between options, a large refactor, planning.
-fable - critical work only, where a mistake is costly or hard to undo and the strongest reasoning is worth its price: a final review of code or rules that gate real decisions, a security or data-loss risk, an irreversible change, or a hard problem other models have already failed at. Use it sparingly; when unsure between opus and fable, answer opus.
+fable - critical work only, where a mistake is costly or hard to undo and the strongest reasoning is worth its price: the review before a run that spends data or results that cannot be reused, a final review of code or rules that gate real decisions, a security or data-loss risk, an irreversible change, or a hard problem other models have already failed at. Use it sparingly; when unsure between opus and fable, answer opus.
 
 Effort, chosen separately from the model by how much thinking the request needs: low (answer directly), medium, high, xhigh, max (the hardest reasoning).
 

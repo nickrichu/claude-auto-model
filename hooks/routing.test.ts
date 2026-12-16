@@ -113,7 +113,7 @@ test('an outcome read is raised to the outcome floor, and the floor can be chang
   await turn($, 't2', 'Now read the result of the confirmation run')
 
   expect(sent).toEqual([
-    { model: 'fable', effort: 'high' },
+    { model: 'opus', effort: 'high' },
     { model: 'opus', effort: 'xhigh' },
   ])
 })
