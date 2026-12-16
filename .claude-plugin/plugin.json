@@ -1,8 +1,8 @@
 {
   "name": "auto-model",
-  "version": "0.1.0",
-  "description": "Cursor-style Auto mode for Claude Code: picks the model and effort for each prompt with a Haiku classifier.",
-  "author": { "name": "danniely" },
+  "version": "0.2.0",
+  "description": "Auto mode for Claude Code: a Haiku classifier picks the model family (latest of each) and the effort for each prompt and subagent, with override rules for approvals and outcome reads. Fork of danniely/claude-auto-model.",
+  "author": { "name": "danniely; fork by nickrichu" },
   "license": "MIT",
   "types": "./types/index.d.ts"
 }

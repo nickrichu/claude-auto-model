@@ -10,7 +10,7 @@ https://github.com/user-attachments/assets/1ab9dc85-4a71-4d94-8892-3a234e8f7c6f
 
 Stop switching `/model` and `/effort` by hand: every prompt is sent to the model and effort it needs.
 
-> Unofficial community plugin, not an Anthropic product. It uses Claude Code's function-hooks plugin API, which is early access and may change between releases. Built and tested on Claude Code 2.1.308.
+> Unofficial community plugin, not an Anthropic product. It uses Claude Code's function-hooks plugin API, which is early access and may change between releases. Built and tested on Claude Code 2.1.308 (this fork: 2.1.333).
 
 _Demo_
 
@@ -35,7 +35,7 @@ It runs inside Claude Code itself. There is no server, proxy, or API key to set 
 | Claude Code CLI (`claude` in a terminal) | ✅ |
 | claude.ai web chat, Desktop Chat tab | ❌ (not Claude Code) |
 
-Both run the same Claude Code engine, so one user-scope install covers both. Requires a Claude Code version with the function-hooks `turn.step` event; tested on 2.1.308. 2.1.247 does not load it, so run `claude update` first.
+Both run the same Claude Code engine, so one user-scope install covers both. Requires a Claude Code version with the function-hooks `turn.step` event; tested on 2.1.308 (this fork: 2.1.333). 2.1.247 does not load it, so run `claude update` first.
 
 ## Why
 
@@ -55,23 +55,21 @@ This plugin is a local, open take on the same idea: a small classifier and a rou
 
 ## How it works
 
-1. **Classify.** On each prompt, Haiku labels it `light`, `standard`, `deep`, or `same` (a short follow-up such as "ok, go ahead" that keeps the previous tier). One short call per prompt: at most 16 output tokens, 6-second timeout.
-2. **Route.** The tier maps to a model and effort, and every request of that turn is sent with them. Subagents are left alone.
-3. **Keep the cache.** A cheaper model reads none of the prompt cache the current one has warmed, so above 40k context tokens the model stays and only the effort changes.
+> This fork (nickrichu/claude-auto-model) replaces upstream's three fixed tiers with a free choice of model and effort, adds two override rules, and routes subagents. Upstream: [danniely/claude-auto-model](https://github.com/danniely/claude-auto-model).
 
-If the classifier fails, the previous tier is kept; with no previous tier, the session's own model and effort are used.
+1. **Classify.** On each prompt, Haiku answers with a model family (`haiku`, `sonnet`, `opus`, `fable`) and an effort (`low` to `max`), chosen separately, plus two flags: `approve` (the message approves or launches something already proposed) and `outcome` (it reads the results of a test or run that drives a decision). `same` keeps the previous route for a short follow-up. Fable is reserved for critical work, where a mistake is costly or hard to undo.
+2. **Latest models.** Routes name a family alias, which Claude Code resolves to that family's latest model, so a new release is picked up with no change here.
+3. **Override rules.** An approval or launch never routes below the turn before it. An outcome read routes to at least the outcome floor (default `fable · high`).
+4. **Subagents.** A subagent spawned without a named model is routed by its brief (model at spawn, effort on each request). A named model, a fork, a resumed run and a workflow's agents keep what they were given.
+5. **Keep the cache.** A cheaper model reads none of the prompt cache the current one has warmed, so above 40k context tokens the model is not downgraded; only the effort changes.
 
-| Tier | Default |
-| --- | --- |
-| `light` | sonnet · low |
-| `standard` | sonnet · medium |
-| `deep` | opus · high |
+If the classifier fails, the previous route is kept; with no previous route, the session's own model and effort are used. Every decision is kept (the newest 2,000) for `/auto-model log`.
 
 ## How to run it
 
 ### 1. Update Claude Code
 
-The plugin needs a recent Claude Code. It is tested on 2.1.308; 2.1.247 installs it but does not load it.
+The plugin needs a recent Claude Code. It is tested on 2.1.308 (this fork: 2.1.333); 2.1.247 installs it but does not load it.
 
 ```bash
 claude update
@@ -86,7 +84,7 @@ claude --version
 From a shell:
 
 ```bash
-claude plugin marketplace add danniely/claude-auto-model
+claude plugin marketplace add nickrichu/claude-auto-model
 ```
 
 ```bash
@@ -96,18 +94,18 @@ claude plugin install auto-model@claude-auto-model
 Or at the prompt of a Claude Code terminal session:
 
 ```
-/plugin marketplace add danniely/claude-auto-model
+/plugin marketplace add nickrichu/claude-auto-model
 /plugin install auto-model@claude-auto-model
 ```
 
-It installs at the **user** scope by default. In the desktop app itself: click **+** next to the prompt box → **Plugins** → **Add marketplace** with `danniely/claude-auto-model` → **Add plugin**.
+It installs at the **user** scope by default. In the desktop app itself: click **+** next to the prompt box → **Plugins** → **Add marketplace** with `nickrichu/claude-auto-model` → **Add plugin**.
 
 ### 3. Use Claude as usual
 
 Open a new session (Claude Desktop Code tab or `claude` in a terminal) and type prompts as you normally would. The routed model shows above the prompt:
 
 ```
-auto · light → sonnet-5-5 · low
+auto · sonnet · low → sonnet-5-5
 ```
 
 The Desktop header keeps showing the session's own model; the line above the prompt is what each turn actually used.
@@ -117,13 +115,14 @@ The Desktop header keeps showing the session's own model; the line above the pro
 | Command | What it does |
 | --- | --- |
 | `/auto-model status` | Settings and the last 10 routed turns |
-| `/auto-model log` | The last 20 classifier verdicts and routes |
-| `/auto-model set <tier> <model> <effort>` | e.g. `/auto-model set standard opus medium` |
+| `/auto-model log [n]` | The last n (default 20) routing decisions |
+| `/auto-model outcome <model> <effort>` | The floor for outcome reads, e.g. `/auto-model outcome opus xhigh` |
+| `/auto-model subagents on` / `off` | Route subagents that name no model, or leave them alone |
 | `/auto-model keep <tokens>` | Context size above which the model is not downgraded |
 | `/auto-model on` / `off` | Turn routing on or off |
 | `/auto-model reset` | Back to the defaults |
 
-Models: `haiku`, `sonnet`, `opus`, `fable`, or a full `claude-…` id. Efforts: `low`, `medium`, `high`, `xhigh`, `max`.
+Models: `haiku`, `sonnet`, `opus`, `fable` (each the latest of its family), or a full `claude-…` id. Efforts: `low`, `medium`, `high`, `xhigh`, `max`.
 
 ## Limits
 

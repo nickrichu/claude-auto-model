@@ -1,5 +1,6 @@
 {
   "name": "claude-auto-model",
-  "owner": { "name": "danniely" },
+  "owner": { "name": "nickrichu" },
+  "description": "Fork of danniely/claude-auto-model: model and effort routing for Claude Code.",
   "plugins": [{ "name": "auto-model", "source": "./" }]
 }

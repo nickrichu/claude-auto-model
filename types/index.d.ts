@@ -1,20 +1,23 @@
-export type Tier = 'light' | 'standard' | 'deep'
+export type Family = 'haiku' | 'sonnet' | 'opus' | 'fable'
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 
+export type Flag = 'approve' | 'outcome'
+
+// `model` is a family alias (resolved by Claude Code to that family's latest model) or a full `claude-…` id.
 export type Route = { model: string; effort: Effort }
 
 export type Config = {
   isOn: boolean
   classifier: string
   keepModelAboveTokens: number
-  routes: Record<Tier, Route>
+  routeSubagents: boolean
+  outcomeFloor: Route
 }
 
-export type Decision = {
-  tier: Tier
-  model: string
-  effort: Effort
+export type Decision = Route & {
+  flags: Flag[]
+  verdict: string
   note?: string
   answeredBy?: string
 }
