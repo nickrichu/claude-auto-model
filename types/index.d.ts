@@ -13,6 +13,7 @@ export type Config = {
   keepModelAboveTokens: number
   routeSubagents: boolean
   outcomeFloor: Route
+  mainFloor: Route
 }
 
 export type Decision = Route & {

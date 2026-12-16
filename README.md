@@ -59,7 +59,7 @@ This plugin is a local, open take on the same idea: a small classifier and a rou
 
 1. **Classify.** On each prompt, Haiku answers with a model family (`haiku`, `sonnet`, `opus`, `fable`) and an effort (`low` to `max`), chosen separately, plus two flags: `approve` (the message approves or launches something already proposed) and `outcome` (it reads the results of a test or run that drives a decision). `same` keeps the previous route for a short follow-up. Fable is reserved for critical work, where a mistake is costly or hard to undo.
 2. **Latest models.** Routes name a family alias, which Claude Code resolves to that family's latest model, so a new release is picked up with no change here.
-3. **Override rules.** An approval or launch never routes below the turn before it. An outcome read routes to at least the outcome floor (default `fable · high`).
+3. **Override rules.** Your own turns never route below the floor (default `sonnet · medium`), so a question you rely on gets a detailed, careful answer; Haiku is left to subagents doing mechanical steps. An approval or launch never routes below the turn before it. An outcome read routes to at least the outcome floor (default `fable · high`).
 4. **Subagents.** A subagent spawned without a named model is routed by its brief (model at spawn, effort on each request). A named model, a fork, a resumed run and a workflow's agents keep what they were given.
 5. **Keep the cache.** A cheaper model reads none of the prompt cache the current one has warmed, so above 40k context tokens the model is not downgraded; only the effort changes.
 
@@ -116,6 +116,7 @@ The Desktop header keeps showing the session's own model; the line above the pro
 | --- | --- |
 | `/auto-model status` | Settings and the last 10 routed turns |
 | `/auto-model log [n]` | The last n (default 20) routing decisions |
+| `/auto-model floor <model> <effort>` | The floor for your own turns, e.g. `/auto-model floor sonnet high` |
 | `/auto-model outcome <model> <effort>` | The floor for outcome reads, e.g. `/auto-model outcome opus xhigh` |
 | `/auto-model subagents on` / `off` | Route subagents that name no model, or leave them alone |
 | `/auto-model keep <tokens>` | Context size above which the model is not downgraded |

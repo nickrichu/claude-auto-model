@@ -83,7 +83,7 @@ test('routes each prompt to a model family alias and an effort, and keeps the ro
   await turn($, 't3', 'ok go ahead')
 
   expect(sent).toEqual([
-    { model: 'haiku', effort: 'low' },
+    { model: 'sonnet', effort: 'medium' },
     { model: 'opus', effort: 'high' },
     { model: 'opus', effort: 'high' },
   ])
@@ -100,7 +100,7 @@ test('an approval or launch never routes below the turn before it', async ($, on
   expect(sent).toEqual([
     { model: 'opus', effort: 'high' },
     { model: 'opus', effort: 'high' },
-    { model: 'haiku', effort: 'low' },
+    { model: 'sonnet', effort: 'medium' },
   ])
 })
 
@@ -129,7 +129,7 @@ test('does not move a long context to a cheaper model', async ($, on) => {
 
   expect(sent).toEqual([
     { model: 'opus', effort: 'high' },
-    { model: 'opus', effort: 'low' },
+    { model: 'opus', effort: 'medium' },
   ])
 })
 
@@ -181,6 +181,22 @@ test('off passes everything through, subagents included', async ($, on) => {
   expect(spawned).toEqual([undefined, undefined])
   expect(sent).toEqual([
     { model: 'claude-opus-5-5', effort: 'high' },
+    { model: 'sonnet', effort: 'medium' },
+  ])
+})
+
+test('your own turns never route below the floor; subagents may use any model; the floor can be changed', async ($, on) => {
+  const { sent, spawned } = engine(on, () => 1000)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  await turn($, 't1', 'What is 2+2?')
+  await spawn($, 'What is 2+2?')
+  await command($, 'floor haiku low')
+  await turn($, 't2', 'What is 2+2?')
+
+  expect(spawned).toEqual(['haiku'])
+  expect(sent).toEqual([
+    { model: 'sonnet', effort: 'medium' },
     { model: 'haiku', effort: 'low' },
   ])
 })

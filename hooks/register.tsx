@@ -18,6 +18,8 @@ const DEFAULTS: Config = {
   keepModelAboveTokens: 40000,
   routeSubagents: true,
   outcomeFloor: { model: 'fable', effort: 'high' },
+  // The turns the person reads: enough model to answer in detail without guessing.
+  mainFloor: { model: 'sonnet', effort: 'medium' },
 }
 
 const SYSTEM = `You route requests sent to a coding agent. Pick the model and the reasoning effort the request needs, and flag two kinds of turn. Answer with one line and nothing else:
@@ -26,9 +28,9 @@ or, for a short follow-up that only continues the previous task ("ok", "continue
 same [approve] [outcome]
 
 Models, cheapest first:
-haiku - mechanical work with no judgement: a lookup, a status check, running a known command, formatting, a rename, an exact edit that is already fully specified.
-sonnet - ordinary work: writing or fixing code to a clear spec, writing tests, drafting text, summarising research, a well-scoped change across a few files.
-opus - judgement: design or architecture, review, a bug whose cause is unknown, coordinating several steps or agents, choosing between options, a large refactor, planning.
+haiku - mechanical work with no judgement whose result a tool checks: running a known command, a count or status read, formatting, a rename, an exact edit that is already fully specified. Never for answering a question someone will rely on.
+sonnet - ordinary work, and most questions: answering a question accurately and in detail, explaining, writing or fixing code to a clear spec, writing tests, drafting text, summarising research, a well-scoped change across a few files.
+opus - judgement: a question whose answer needs reasoning across a lot of context or several sources, design or architecture, review, a bug whose cause is unknown, coordinating several steps or agents, choosing between options, a large refactor, planning.
 fable - critical work only, where a mistake is costly or hard to undo and the strongest reasoning is worth its price: a final review of code or rules that gate real decisions, a security or data-loss risk, an irreversible change, or a hard problem other models have already failed at. Use it sparingly; when unsure between opus and fable, answer opus.
 
 Effort, chosen separately from the model by how much thinking the request needs: low (answer directly), medium, high, xhigh, max (the hardest reasoning).
@@ -37,7 +39,7 @@ Flags, added only when they apply:
 approve - the message approves, confirms, chooses or launches something already proposed ("go", "yes, run it", "approved", "launch both", "ship it", picking an offered option).
 outcome - the request reads or interprets the results of a test, experiment, evaluation or production run, where that reading drives a decision.`
 
-const COMMAND_HELP = 'on | off | keep <tokens> | outcome <model> <effort> | subagents on|off | reset | log [n] | status'
+const COMMAND_HELP = 'on | off | keep <tokens> | floor <model> <effort> | outcome <model> <effort> | subagents on|off | reset | log [n] | status'
 
 const modelRank = (model: string): number => FAMILIES.findIndex(family => model.includes(family))
 
@@ -67,7 +69,12 @@ const label = (decision: Decision): string => {
 async function loadConfig($: EngineInterface): Promise<Config> {
   const saved = ((await $.store.get('config')) ?? {}) as Partial<Config>
 
-  return { ...DEFAULTS, ...saved, outcomeFloor: { ...DEFAULTS.outcomeFloor, ...saved.outcomeFloor } }
+  return {
+    ...DEFAULTS,
+    ...saved,
+    outcomeFloor: { ...DEFAULTS.outcomeFloor, ...saved.outcomeFloor },
+    mainFloor: { ...DEFAULTS.mainFloor, ...saved.mainFloor },
+  }
 }
 
 type Verdict = { route?: Route; isSame: boolean; flags: Flag[]; raw: string }
@@ -166,6 +173,15 @@ export const register: Register = on => {
 
       return { text: `Outcome reads route to at least ${model} · ${effort}.` }
     }
+    if (verb === 'floor') {
+      const [model, effort] = rest
+      if (!isModel(model) || !EFFORTS.includes(effort as Effort)) {
+        return { text: `Usage: /auto-model floor <${FAMILIES.join('|')}|claude-…> <${EFFORTS.join('|')}>` }
+      }
+      await $.store.set('config', { ...config, mainFloor: { model, effort: effort as Effort } })
+
+      return { text: `Your own turns route to at least ${model} · ${effort}.` }
+    }
     if (verb === 'subagents') {
       const [state] = rest
       if (state !== 'on' && state !== 'off') {
@@ -206,6 +222,7 @@ export const register: Register = on => {
       text: [
         `Auto model routing is ${config.isOn ? 'on' : 'off'} (classifier ${config.classifier}).`,
         `  models: ${FAMILIES.join(', ')} (latest of each); efforts: ${EFFORTS.join(', ')}`,
+        `  your own turns: at least ${config.mainFloor.model} · ${config.mainFloor.effort}`,
         `  approve or launch: never below the turn before it`,
         `  outcome read: at least ${config.outcomeFloor.model} · ${config.outcomeFloor.effort}`,
         `  subagents without a named model: ${config.routeSubagents ? 'routed' : 'left alone'}`,
@@ -230,7 +247,7 @@ export const register: Register = on => {
     const base = verdict?.route ?? previous
     if (base !== undefined) {
       const flags = verdict?.flags ?? []
-      const route = applyRules({ model: base.model, effort: base.effort }, flags, previous, config)
+      const route = atLeast(applyRules({ model: base.model, effort: base.effort }, flags, previous, config), config.mainFloor)
       byTurn.set(e.turnId, { ...route, flags, verdict: verdict?.raw ?? 'unclassified' })
     }
     await record($, trace, {
