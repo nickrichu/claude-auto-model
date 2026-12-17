@@ -9,7 +9,7 @@ const last = atom({ plugin: 'auto-model', key: 'last' } as const, null)
 // so a new model release is picked up with no change here.
 const FAMILIES: readonly Family[] = ['haiku', 'sonnet', 'opus', 'fable']
 const EFFORTS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'max']
-const FLAGS: readonly Flag[] = ['approve', 'outcome']
+const FLAGS: readonly Flag[] = ['approve', 'outcome', 'critical']
 const TRACE_ROWS = 2000
 
 const DEFAULTS: Config = {
@@ -23,7 +23,7 @@ const DEFAULTS: Config = {
 }
 
 const SYSTEM = `You route requests sent to a coding agent. Pick the model and the reasoning effort the request needs, and flag two kinds of turn. Answer with one line and nothing else:
-<model> <effort> [approve] [outcome]
+<model> <effort> [approve] [outcome] [critical]
 or, for a short follow-up that only continues the previous task ("ok", "continue", "status?"):
 same [approve] [outcome]
 
@@ -31,13 +31,14 @@ Models, cheapest first:
 haiku - mechanical work with no judgement whose result a tool checks: running a known command, a count or status read, formatting, a rename, an exact edit that is already fully specified. Never for answering a question someone will rely on.
 sonnet - ordinary work, and most questions: answering a question accurately and in detail, explaining, writing or fixing code to a clear spec, writing tests, drafting text, summarising research, a well-scoped change across a few files.
 opus - judgement: a question whose answer needs reasoning across a lot of context or several sources, design or architecture, review, a bug whose cause is unknown, coordinating several steps or agents, choosing between options, a large refactor, planning.
-fable - critical work only, where a mistake is costly or hard to undo and the strongest reasoning is worth its price: the review before a run that spends data or results that cannot be reused, a final review of code or rules that gate real decisions, a security or data-loss risk, an irreversible change, or a hard problem other models have already failed at. Use it sparingly; when unsure between opus and fable, answer opus.
+fable - critical work only, always together with the critical flag, where a mistake is costly or hard to undo and the strongest reasoning is worth its price: the review before a run that spends data or results that cannot be reused, a final review of code or rules that gate real decisions, a security or data-loss risk, an irreversible change, or a hard problem other models have already failed at. Never for status updates, reports from other agents or jobs, test or suite results, routine reviews, coordination, scheduling, merging or relaying. When unsure between opus and fable, answer opus.
 
 Effort, chosen separately from the model by how much thinking the request needs: low (answer directly), medium, high, xhigh, max (the hardest reasoning).
 
 Flags, added only when they apply:
 approve - the message approves, confirms, chooses or launches something already proposed ("go", "yes, run it", "approved", "launch both", "ship it", picking an offered option).
-outcome - the request reads or interprets the results of a test, experiment, evaluation or production run, where that reading drives a decision.`
+outcome - the request reads or interprets the results of a test, experiment, evaluation or production run, where that reading drives a decision.
+critical - this request is itself one of fable's cases above. Required whenever you answer fable; without it fable is not used.`
 
 const COMMAND_HELP = 'on | off | keep <tokens> | floor <model> <effort> | outcome <model> <effort> | subagents on|off | reset | log [n] | status'
 
@@ -102,7 +103,10 @@ async function classify($: EngineInterface, config: Config, text: string, previo
     return undefined
   }
 
-  return { route: { model: model as Family, effort: effort as Effort }, isSame: false, flags, raw }
+  // Fable needs two signals: the family and the critical flag. Either alone routes to opus.
+  const family = model === 'fable' && !flags.includes('critical') ? 'opus' : (model as Family)
+
+  return { route: { model: family, effort: effort as Effort }, isSame: false, flags, raw }
 }
 
 // The override rules, applied after the classifier: an approval or launch never routes below the turn before it,

@@ -2,7 +2,7 @@ export type Family = 'haiku' | 'sonnet' | 'opus' | 'fable'
 
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 
-export type Flag = 'approve' | 'outcome'
+export type Flag = 'approve' | 'outcome' | 'critical'
 
 // `model` is a family alias (resolved by Claude Code to that family's latest model) or a full `claude-…` id.
 export type Route = { model: string; effort: Effort }

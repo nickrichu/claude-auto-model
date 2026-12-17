@@ -1,6 +1,6 @@
 {
   "name": "auto-model",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Auto mode for Claude Code: a Haiku classifier picks the model family (latest of each) and the effort for each prompt and subagent, with override rules for approvals and outcome reads. Fork of danniely/claude-auto-model.",
   "author": { "name": "danniely; fork by nickrichu" },
   "license": "MIT",

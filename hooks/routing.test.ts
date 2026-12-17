@@ -15,6 +15,8 @@ const CLASSIFIER: [RegExp, string][] = [
   [/read the result/, 'sonnet medium outcome'],
   [/go ahead/, 'same'],
   [/mumble/, 'banana'],
+  [/final review of the gate/, 'fable high critical'],
+  [/agent report/, 'fable xhigh'],
 ]
 
 function engine(on: On, contextTokens: () => number) {
@@ -230,5 +232,18 @@ test('an unknown context size never steps down to a cheaper model; a known share
     { model: 'opus', effort: 'high' },
     { model: 'opus', effort: 'medium' },
     { model: 'sonnet', effort: 'medium' },
+  ])
+})
+
+test('fable is used only with the critical flag; fable alone routes to opus', async ($, on) => {
+  const { sent } = engine(on, () => 1000)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  await turn($, 't1', 'Do the final review of the gate code before the run')
+  await turn($, 't2', 'Here is an agent report on the suite')
+
+  expect(sent).toEqual([
+    { model: 'fable', effort: 'high' },
+    { model: 'opus', effort: 'xhigh' },
   ])
 })
