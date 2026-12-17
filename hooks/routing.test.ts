@@ -200,3 +200,35 @@ test('your own turns never route below the floor; subagents may use any model; t
     { model: 'haiku', effort: 'low' },
   ])
 })
+
+test('an unknown context size never steps down to a cheaper model; a known share or the last request size decides', async ($, on) => {
+  let context: { tokens?: number; percent?: number; window: number } = { window: 200000 }
+  const sent: { model: string; effort?: string | number }[] = []
+  mock.store(on)
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('command.register', () => ({ value: { command: 'auto-model' } }))
+  on('ui.status', () => ({ value: undefined }))
+  on('session.usage', () => ({ value: { startedAt: 0, context, rateLimits: [] } }))
+  on('model.complete', (_, e) => ({
+    value: { isAnswered: true, text: /architecture/.test(e.prompt) ? 'opus high' : 'haiku low', usage: USAGE },
+  }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.step', async function* (_, e) {
+    sent.push({ model: e.model, effort: e.effort })
+
+    return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: 'end_turn', usage: { ...USAGE, input_tokens: 90000, model: e.model } }
+  })
+  on('turn.complete', () => ({ text: '' }))
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  await turn($, 't1', 'Propose an architecture for sharding our event store')
+  await turn($, 't2', 'What is 2+2?')
+  context = { percent: 10, window: 200000 }
+  await turn($, 't3', 'What is 2+2?')
+
+  expect(sent).toEqual([
+    { model: 'opus', effort: 'high' },
+    { model: 'opus', effort: 'medium' },
+    { model: 'sonnet', effort: 'medium' },
+  ])
+})

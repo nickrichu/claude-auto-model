@@ -124,22 +124,29 @@ async function record($: EngineInterface, trace: Trace, row: Record<string, unkn
 }
 
 // A cheaper model reads none of the cache the current one has warmed, so a long context stays where it is.
-async function settle($: EngineInterface, planned: Decision, warm: string): Promise<Decision> {
+async function settle($: EngineInterface, planned: Decision, warm: string, lastSent: number): Promise<Decision> {
   if (modelRank(planned.model) >= modelRank(warm)) {
     return planned
   }
   const config = await loadConfig($)
-  const tokens = (await $.session.usage()).context.tokens ?? 0
-  if (tokens <= config.keepModelAboveTokens) {
+  // The session reports its context size only after a response, and may leave it out. Fall back to the window share,
+  // then to the size of the last request this plugin saw. When none is known, keep the warm model: a step down
+  // re-reads the whole context uncached, so an unknown size must not count as a small one.
+  const context = (await $.session.usage()).context
+  const fromShare = context.percent === undefined ? undefined : Math.round((context.percent / 100) * context.window)
+  const tokens = context.tokens ?? fromShare ?? (lastSent > 0 ? lastSent : undefined)
+  if (tokens !== undefined && tokens <= config.keepModelAboveTokens) {
     return planned
   }
+  const size = tokens === undefined ? 'context size unknown' : `${Math.round(tokens / 1000)}k tokens cached`
 
-  return { ...planned, model: warm, note: `kept ${short(warm)}: ${Math.round(tokens / 1000)}k tokens cached` }
+  return { ...planned, model: warm, note: `kept ${short(warm)}: ${size}` }
 }
 
 export const register: Register = on => {
   let previous: Decision | undefined
   let warmModel: string | undefined
+  let lastSent = 0
   const byTurn = new Map<string, Decision>()
   const byAgent = new Map<string, Decision>()
   const history: Decision[] = []
@@ -294,9 +301,13 @@ export const register: Register = on => {
     if (planned === undefined) {
       return yield* next(e)
     }
-    const decision = e.index === 0 ? await settle($, planned, warmModel ?? e.model) : planned
+    const decision = e.index === 0 ? await settle($, planned, warmModel ?? e.model, lastSent) : planned
     byTurn.set(e.turnId, decision)
     const result = yield* next({ ...e, model: decision.model, effort: decision.effort })
+    const used = result.usage
+    if (used != null) {
+      lastSent = (used.input_tokens ?? 0) + (used.cache_read_input_tokens ?? 0) + (used.cache_creation_input_tokens ?? 0)
+    }
     warmModel = decision.model
     if (e.index === 0) {
       const shown: Decision = { ...decision, answeredBy: result.usage?.model }
